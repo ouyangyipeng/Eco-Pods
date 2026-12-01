@@ -8,17 +8,28 @@ use std::fmt;
 struct Node<'a> {
     remaining: &'a mut usize,
     depth: usize,
+    max_depth: usize,
 }
 
-pub(super) fn parse(bytes: &[u8], max_bytes: usize) -> Result<Value> {
+pub(crate) fn parse(bytes: &[u8], max_bytes: usize) -> Result<Value> {
+    parse_limited(bytes, max_bytes, 48, 32_768)
+}
+
+pub(super) fn parse_limited(
+    bytes: &[u8],
+    max_bytes: usize,
+    max_depth: usize,
+    mut remaining: usize,
+) -> Result<Value> {
     ensure!(
         !bytes.is_empty() && bytes.len() <= max_bytes,
         "expected 1–{max_bytes} JSON bytes"
     );
     let mut parser = serde_json::Deserializer::from_slice(bytes);
     let document = Node {
-        remaining: &mut 32_768,
+        remaining: &mut remaining,
         depth: 0,
+        max_depth,
     }
     .deserialize(&mut parser)?;
     parser.end()?;
@@ -29,7 +40,7 @@ impl<'de> DeserializeSeed<'de> for Node<'_> {
     type Value = Value;
 
     fn deserialize<D: de::Deserializer<'de>>(self, decoder: D) -> Result<Value, D::Error> {
-        if self.depth > 48 || *self.remaining == 0 {
+        if self.depth > self.max_depth || *self.remaining == 0 {
             return Err(de::Error::custom("JSON nesting or node limit exceeded"));
         }
         *self.remaining -= 1;
@@ -42,6 +53,7 @@ impl Node<'_> {
         Node {
             remaining: self.remaining,
             depth: self.depth + 1,
+            max_depth: self.max_depth,
         }
     }
 }

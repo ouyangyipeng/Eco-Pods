@@ -1,9 +1,9 @@
 [package]
 name = "ecopods"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.89"
-description = "Run sandbox jobs in Linux microVMs and verify where their output can go"
+description = "A sandbox that tests how an artifact behaves in each receiving environment"
 license = "Apache-2.0"
 repository = "https://github.com/ouyangyipeng/Eco-Pods"
 include = [
@@ -14,6 +14,9 @@ include = [
     "/examples/stale.patch", "/examples/workflows/api/README.md", "/examples/workflows/api/workflow.json",
     "/examples/workflows/api/producer.sh", "/examples/workflows/api/reservation.fields",
     "/examples/workflows/api/reservation-v2.fields", "/docs/protocol.md", "/README.md", "/LICENSE", "/Cargo.lock",
+    "/examples/transplant/workflow.json", "/examples/transplant/produce.sh", "/examples/transplant/archive.sh",
+    "/examples/transplant/booking.sh", "/examples/transplant/candidate.json", "/examples/transplant/restored.json",
+    "/examples/transplant/README.md",
 ]
 
 [dependencies]

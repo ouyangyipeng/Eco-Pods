@@ -54,17 +54,31 @@ pub struct ReadinessProof {
     pub attestation: Signed<ReadinessAttestation>,
 }
 
+fn paused_epoch(db: &Connection, h: Habitat) -> Result<u64> {
+    let (epoch, paused, _) = domain_state(db, h)?;
+    ensure!(paused, "recovery requires a paused habitat");
+    Ok(epoch)
+}
+
 impl Ledger {
+    pub(crate) fn recovery_epoch(&self, h: Habitat) -> Result<u64> {
+        paused_epoch(&self.reader("gateway")?, h)
+    }
+
     pub(crate) fn begin_recovery(
         &self,
         h: Habitat,
+        observed_epoch: u64,
         input_digest: &str,
     ) -> Result<Signed<ProbeChallenge>> {
         check_digest(input_digest)?;
         let mut gateway = self.db("gateway")?;
         let gw = gateway.transaction_with_behavior(Immediate)?;
-        let (epoch, stopped, _) = domain_state(&gw, h)?;
-        ensure!(stopped, "recovery requires a paused habitat");
+        let epoch = paused_epoch(&gw, h)?;
+        ensure!(
+            epoch == observed_epoch,
+            "gateway generation changed during the recovery observation"
+        );
         let mut local = self.db(h.as_str())?;
         let rx = local.transaction_with_behavior(Immediate)?;
         let (local_epoch, paused) = receiver_state(&rx)?;

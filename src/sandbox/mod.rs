@@ -1,7 +1,11 @@
 //! Trusted host entry points for running a job and releasing its declared output.
 mod command;
+mod demo;
 mod inspect;
 mod job;
+mod recovery;
+mod selection;
+pub(crate) mod transplant;
 
 use crate::catalog::{Catalog, hash, private_dir};
 use crate::contract::{MAX_MANIFEST, Workflow};
@@ -16,7 +20,9 @@ use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
 pub(crate) use command::handle;
+pub(crate) use demo::demo;
 pub(crate) use inspect::explain;
+pub(crate) use recovery::recovery_sample;
 
 const MANIFEST: &str = "installed-workflow.json";
 const MAX_CONTENT: usize = crate::producer::MAX_OUTPUT;
@@ -178,9 +184,14 @@ impl Sandbox {
             assessment.qualified(site),
             "export does not meet the receiving contract for {site}"
         );
+        let checked = selection::decision(self, id, site, &export, &assessment, &evidence)?;
+        ensure!(
+            checked.outcome == crate::ledger::TrialOutcome::Verified,
+            "receiver {site} held the export after its trial"
+        );
         let permit = self
             .ledger
-            .reserve_delivery(operation, id, site, &evidence, upstream)?;
+            .reserve_delivery(operation, id, site, &checked.key, upstream)?;
         let receipt = crate::transport::deliver(&self.catalog, &permit)?;
         self.ledger.settle(&receipt)?;
         ensure!(
@@ -221,11 +232,31 @@ pub(crate) fn receive(state: &Path, ledger: &Ledger, site: Habitat, p: &Permit) 
         );
     }
     let evidence = workflow.assess(&bytes);
+    let static_key = hash(&serde_json::to_vec(&evidence)?);
     ensure!(
-        evidence.qualified(site)
-            && hash(&serde_json::to_vec(&evidence)?) == p.attestation.trial.evidence_digest,
+        evidence.qualified(site) && p.attestation.trial.context_digest == workflow.digest(),
         "receiver cannot corroborate sandbox export evidence"
     );
+    if workflow.has_transplants() {
+        let record = selection::checked_record(
+            state,
+            &workflow,
+            site,
+            &p.digest,
+            &bytes,
+            &static_key,
+            &p.attestation.trial.evidence_digest,
+        )?;
+        ensure!(
+            record.trial.verdict() == transplant::Verdict::Adapted,
+            "receiver trial has no matching reference and candidate observations"
+        );
+    } else {
+        ensure!(
+            static_key == p.attestation.trial.evidence_digest,
+            "receiver evidence differs from the permit"
+        );
+    }
     ledger.receive_export_at(
         site,
         p,
@@ -241,36 +272,6 @@ fn load_workflow(state: &Path, ledger: &Ledger) -> Result<Workflow> {
     Ok(workflow)
 }
 
-pub(crate) struct RecoverySample {
-    pub envelope: Vec<u8>,
-    pub content: Vec<u8>,
-}
-
-pub(crate) fn recovery_sample(
-    state: &Path,
-    ledger: &Ledger,
-    site: Habitat,
-) -> Result<Option<RecoverySample>> {
-    if ledger.graph_policy()?.is_none() {
-        return Ok(None);
-    }
-    let workflow = load_workflow(state, ledger)?;
-    let bytes = workflow.reference_bytes()?;
-    ensure!(
-        hash(&bytes) == workflow.reference_digest() && workflow.assess(&bytes).qualified(site),
-        "installed reference does not pass the live receiver checks for {site}"
-    );
-    let envelope = serde_json::to_vec(&serde_json::json!({
-        "format": "ecopods.readiness.v1",
-        "contract": workflow.digest(),
-        "content": workflow.reference_digest(),
-    }))?;
-    Ok(Some(RecoverySample {
-        envelope,
-        content: bytes,
-    }))
-}
-
 fn install(state: &Path, file: &Path) -> Result<Workflow> {
     let workflow = Workflow::from_bytes(&bounded_file(file, MAX_MANIFEST)?)?;
     if state.join(MANIFEST).try_exists()? {
@@ -279,6 +280,11 @@ fn install(state: &Path, file: &Path) -> Result<Workflow> {
             existing.workflow.digest() == workflow.digest(),
             "state is bound to a different contract; install into a new state directory"
         );
+        for recipient in existing.workflow.recipients.values() {
+            if let Some(trial) = &recipient.transplant {
+                object(state, &trial.sha256)?;
+            }
+        }
         return Ok(workflow);
     }
     if state.try_exists()? {
@@ -296,6 +302,23 @@ fn install(state: &Path, file: &Path) -> Result<Workflow> {
         .prefix(".eco-install-")
         .tempdir_in(parent)?;
     let cat = Catalog::open(fresh.path(), true)?;
+    for recipient in workflow.recipients.values() {
+        if let Some(trial) = &recipient.transplant {
+            let source = file.with_file_name(&trial.program);
+            let bytes = bounded_file(&source, crate::producer::MAX_PROGRAM)?;
+            ensure!(
+                !bytes.is_empty() && !bytes.contains(&0) && std::str::from_utf8(&bytes).is_ok(),
+                "invalid receiver program {}",
+                trial.program
+            );
+            ensure!(
+                hash(&bytes) == trial.sha256,
+                "receiver program digest mismatch for {}",
+                trial.program
+            );
+            cat.store_bytes(&trial.sha256, &bytes)?;
+        }
+    }
     let ledger = Ledger::open_graph(fresh.path(), &workflow.policy())?;
     ledger.graph_matches(&workflow.policy())?;
     let mut f = File::create(fresh.path().join(MANIFEST))?;

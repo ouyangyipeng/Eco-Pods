@@ -455,3 +455,366 @@ details summary {
 .handoff:hover {
   border-color: var(--green);
 }
+.terrarium {
+  --wash: #eff4e9;
+  --edge: #b9c9b7;
+  background: linear-gradient(#eaf0e3 0, #f2f4ec 32rem);
+}
+.terrarium h1,
+.terrarium h2,
+.terrarium h3,
+.terrarium h4 {
+  color: var(--ink);
+}
+.terrarium .layout {
+  grid-template-columns: minmax(230px, 0.36fr) minmax(0, 1fr);
+  gap: clamp(16px, 2.4vw, 34px);
+}
+.terrarium .intro {
+  padding: clamp(25px, 3vw, 43px) 0 26px;
+}
+.business-finding {
+  margin: 9px 0 0;
+  color: var(--ink);
+  font-size: clamp(15px, 1.4vw, 19px);
+  line-height: 1.45;
+}
+.terrarium .tag {
+  font-size: 11px;
+}
+.terrarium .panel {
+  min-width: 0;
+}
+.generation-bar {
+  background: #e4ecde;
+  border-bottom: 1px solid var(--edge);
+}
+.generation-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: 1360px;
+  padding: 10px clamp(18px, 4.4vw, 70px);
+  margin: auto;
+}
+.generation-options strong {
+  margin-right: 8px;
+  color: var(--ink);
+  font-size: 12px;
+}
+.generation-options button {
+  padding: 7px 11px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: transparent;
+  font: 12px var(--mono);
+  overflow-wrap: anywhere;
+}
+.generation-options button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+.terrarium .routes {
+  grid-template-columns: 1fr;
+  max-height: 55vh;
+  overflow: auto;
+  padding: 3px;
+}
+.terrarium .route {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  border: 1px solid var(--line);
+  padding: 12px;
+  background: none;
+  overflow-wrap: anywhere;
+}
+.terrarium .route strong {
+  margin: 0 auto 0 0;
+}
+.terrarium .route .effect-note {
+  width: 100%;
+  margin: 0;
+}
+.terrarium .route[aria-pressed="true"] {
+  background: var(--wash);
+  outline-width: 1.5px;
+  outline-offset: -1.5px;
+}
+.terrarium .route:focus-visible {
+  outline: 2px solid #006c55;
+  outline-offset: 1px;
+}
+.terrarium .route:hover,
+.case-choice:hover {
+  background: #f1f5ed;
+}
+.provenance,
+.trial-identity {
+  margin-top: 17px;
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.habitat-heading,
+.arm-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 12px;
+}
+.habitat-heading h2 {
+  font:
+    500 clamp(24px, 3vw, 34px)/1.15 "Instrument Serif",
+    Georgia,
+    serif;
+  overflow-wrap: anywhere;
+}
+.verdict,
+.section-note,
+.schedule-stop {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 7px 0 12px;
+  overflow-wrap: anywhere;
+}
+.admission {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 0;
+  font-size: 12px;
+}
+.admission span {
+  margin-left: 9px;
+  padding-left: 9px;
+  border-left: 1px solid var(--edge);
+}
+.terrarium .tag.unavailable {
+  background: #f2e3e4;
+  color: #783c47;
+}
+.terrarium .tabs {
+  margin-bottom: 16px;
+}
+.terrarium #evidence > h3:first-child {
+  margin-top: 0;
+}
+.memory {
+  margin: 7px 0 13px;
+  padding: 9px 12px;
+  border-left: 3px solid #9a6738;
+  color: #6e512f;
+  background: #faf2e3;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.generation-change {
+  border-left: 3px solid var(--green);
+  padding: 5px 11px;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.memory-warning,
+.delivery-error {
+  margin: 10px 0 0;
+  color: #80451d;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.earlier-case {
+  margin-top: 6px;
+  padding: 3px 0;
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: 12px;
+}
+.trial-matrix {
+  table-layout: fixed;
+  border-top: 1px solid var(--line);
+}
+.trial-matrix th,
+.trial-matrix td {
+  padding: 7px;
+}
+.trial-matrix thead th {
+  letter-spacing: 0.04em;
+}
+.trial-matrix thead th:first-child {
+  width: 30%;
+}
+.trial-matrix tbody th {
+  padding: 0;
+  font: 500 13px var(--mono);
+  text-transform: none;
+  letter-spacing: normal;
+}
+.trial-matrix tr:has([aria-pressed="true"]) {
+  background: var(--wash);
+}
+.case-choice {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 7px;
+  border: 0;
+  text-align: left;
+  background: none;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.case-choice[aria-pressed="true"] {
+  box-shadow: inset 3px 0 var(--green);
+  font-weight: 650;
+}
+.case-index {
+  min-width: 2ch;
+  font-size: 10px;
+  color: var(--muted);
+}
+.result-preview {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.case-detail h3 {
+  overflow-wrap: anywhere;
+}
+.case-spec {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 5px 18px;
+  margin: 0;
+  align-items: baseline;
+  padding: 10px 13px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.case-spec dt {
+  font-size: 12px;
+  font-weight: 650;
+}
+.case-spec dd {
+  min-width: 0;
+  margin: 0;
+}
+.arms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.arm {
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid var(--edge);
+  border-top: 3px solid #7a9a82;
+  border-radius: 5px;
+  background: #f7f9f2;
+}
+.arm-heading h4 {
+  font-size: 14px;
+  margin: 0 auto 0 0;
+}
+.arm[data-tone="warn"] {
+  border-top-color: #ae783f;
+}
+.arm[data-tone="unavailable"] {
+  border-top-color: #a46a73;
+}
+.arm[data-tone="neutral"] {
+  border-top-color: #a5afa4;
+}
+.arm-origin {
+  display: block;
+  padding-top: 6px;
+  font: 11px/1.5 var(--mono);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.observation,
+.case-spec pre {
+  margin: 0;
+  max-height: 22rem;
+  overflow: auto;
+  font-size: 12px;
+}
+.observation {
+  margin-top: 10px;
+}
+.terrarium .handoff .effect-note {
+  grid-column: 1 / -1;
+}
+@media (max-width: 850px) {
+  .terrarium .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .terrarium .routes {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+    max-height: 13rem;
+  }
+}
+@media (max-width: 550px) {
+  .generation-options strong {
+    flex-basis: 100%;
+  }
+  .generation-options button {
+    flex: 1 1 76px;
+    min-height: 38px;
+    padding: 6px;
+    font-size: 11px;
+  }
+  .generation-word {
+    display: none;
+  }
+  .terrarium .routes {
+    gap: 5px;
+  }
+  .terrarium .route {
+    gap: 3px 8px;
+    padding: 8px 10px;
+  }
+  .terrarium .tabs button {
+    font-size: 12px;
+  }
+  .terrarium .route strong {
+    font-size: 14px;
+  }
+  .trial-matrix thead th:first-child {
+    width: 45%;
+  }
+  .trial-matrix th,
+  .trial-matrix td {
+    padding: 6px 3px;
+  }
+  .trial-matrix .tag {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .result-preview {
+    display: none;
+  }
+  .case-choice {
+    gap: 3px;
+    font-size: 12px;
+  }
+  .case-spec,
+  .arms {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

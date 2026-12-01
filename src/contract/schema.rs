@@ -127,7 +127,7 @@ fn numeric_order(left: &Number, right: &Number) -> Ordering {
         .unwrap()
 }
 
-fn equal(left: &Value, right: &Value) -> bool {
+pub(crate) fn equal(left: &Value, right: &Value) -> bool {
     match (left, right) {
         (Value::Number(a), Value::Number(b)) => numeric_order(a, b).is_eq(),
         (Value::Array(a), Value::Array(b)) => {

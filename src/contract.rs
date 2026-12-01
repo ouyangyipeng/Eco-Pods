@@ -1,6 +1,7 @@
 //! Installed workflow configuration and receiver-specific checks on one immutable export.
 mod json;
 mod schema;
+mod transplant;
 
 use crate::catalog::hash;
 use crate::domain::{GraphPolicy, Habitat};
@@ -10,6 +11,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Deref;
+
+pub(crate) use json::parse as parse_json;
+pub(crate) use schema::equal as observations_equal;
+pub(crate) use transplant::parse_observation;
+pub use transplant::{Transplant, TransplantCase};
 
 pub const MAX_MANIFEST: usize = 64 * 1024;
 
@@ -32,6 +38,12 @@ pub struct Recipient {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub to: Vec<Habitat>,
     pub checks: Vec<Check>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "transplant::present"
+    )]
+    pub transplant: Option<Transplant>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -159,6 +171,9 @@ impl Workflow {
     pub fn reference_digest(&self) -> &str {
         &self.reference_digest
     }
+    pub fn has_transplants(&self) -> bool {
+        self.manifest.format == "ecopods.workflow.v2"
+    }
     pub(crate) fn reference_bytes(&self) -> Result<Vec<u8>> {
         Ok(serde_json::to_vec(&self.manifest.reference)?)
     }
@@ -166,6 +181,8 @@ impl Workflow {
         self.manifest.graph(&self.digest)
     }
 
+    /// Check the declared document constraints. A v2 handoff also requires the
+    /// signed, receiver-specific observations of the actual business program.
     pub fn assess(&self, candidate: &[u8]) -> Assessment {
         let document =
             json::parse(candidate, MAX_OUTPUT).map_err(|e| format!("invalid exported JSON: {e}"));
@@ -196,7 +213,10 @@ impl Workflow {
 impl Manifest {
     fn validate(&mut self) -> Result<()> {
         ensure!(
-            self.format == "ecopods.workflow.v1",
+            matches!(
+                self.format.as_str(),
+                "ecopods.workflow.v1" | "ecopods.workflow.v2"
+            ),
             "unsupported workflow format"
         );
         ensure!(
@@ -228,10 +248,24 @@ impl Manifest {
         self.entries.sort();
         let total: usize = self.recipients.values().map(|r| r.checks.len()).sum();
         ensure!(total <= 64, "workflow allows at most 64 checks in total");
+        let mut case_count = 0;
         for (site, recipient) in &mut self.recipients {
             recipient.to.sort();
             recipient.validate(*site)?;
+            match (&*self.format, &recipient.transplant) {
+                ("ecopods.workflow.v2", Some(trial)) => {
+                    trial.validate(*site)?;
+                    case_count += trial.cases.len();
+                }
+                ("ecopods.workflow.v2", None) => bail!("missing transplant for {site} in v2"),
+                (_, Some(_)) => bail!("transplant on {site} requires a v2 workflow"),
+                (_, None) => {}
+            }
         }
+        ensure!(
+            case_count <= 16,
+            "workflow allows at most 16 transplant cases in total"
+        );
         Ok(())
     }
 

@@ -17,11 +17,14 @@ const REFERENCE: &[u8] = b"Eco-Pods protected adapter readiness input, version 1
 pub(crate) fn recover(state: &Path, habitat: Habitat) -> Result<DomainHealth> {
     let ledger = Ledger::open_existing(state)?;
     let _policy = policy_guard(state, false)?;
-    let sample = crate::sandbox::recovery_sample(state, &ledger, habitat)?;
-    let bytes = sample.as_ref().map_or(REFERENCE, |s| s.envelope.as_slice());
-    let digest = hash(bytes);
-    Catalog::open(state, true)?.store_bytes(&digest, bytes)?;
-    let challenge = ledger.begin_recovery(habitat, &digest)?;
+    let epoch = ledger.recovery_epoch(habitat)?;
+    let bytes = match crate::sandbox::recovery_sample(state, &ledger, habitat)? {
+        Some(sample) => sample.observe()?,
+        None => REFERENCE.to_vec(),
+    };
+    let digest = hash(&bytes);
+    Catalog::open(state, true)?.store_bytes(&digest, &bytes)?;
+    let challenge = ledger.begin_recovery(habitat, epoch, &digest)?;
     let mut child = Command::new(std::env::current_exe()?)
         .arg("__probe")
         .arg("--state")
@@ -70,16 +73,19 @@ pub(crate) fn respond(state: &Path, habitat: Habitat) -> Result<()> {
     let challenge: Signed<ProbeChallenge> = serde_json::from_slice(&bytes)?;
     let _policy = policy_guard(state, false)?;
     let ledger = Ledger::open_receiver(state, habitat)?;
-    let sample = crate::sandbox::recovery_sample(state, &ledger, habitat)?;
-    let input = sample.as_ref().map_or(REFERENCE, |s| s.envelope.as_slice());
-    ensure!(
-        hash(input) == challenge.input_digest,
-        "readiness input differs from the receiver's trusted reference"
-    );
     let objects = state.join("objects");
-    let proof = match sample {
-        Some(s) => ledger.attest_graph_readiness(habitat, &challenge, &objects, &s.content)?,
-        None => ledger.attest_readiness(habitat, &challenge, &objects)?,
+    let proof = match crate::sandbox::recovery_sample(state, &ledger, habitat)? {
+        Some(sample) => {
+            sample.verify(state, &challenge.input_digest)?;
+            ledger.attest_graph_readiness(habitat, &challenge, &objects, &sample.content)?
+        }
+        None => {
+            ensure!(
+                hash(REFERENCE) == challenge.input_digest,
+                "readiness input differs from the receiver's trusted reference"
+            );
+            ledger.attest_readiness(habitat, &challenge, &objects)?
+        }
     };
     serde_json::to_writer(std::io::stdout().lock(), &proof)?;
     Ok(())

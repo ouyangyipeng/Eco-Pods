@@ -1,5 +1,4 @@
 use super::*;
-use crate::ledger::{TrialOutcome, TrialRecord};
 use crate::producer;
 use serde_json::{Value, json};
 
@@ -178,33 +177,25 @@ fn attest(s: &Sandbox, id: &str, export: &str) -> Result<Value> {
             == key,
         "assessment changed"
     );
+    let content = evidence.read_content(&s.catalog.state)?;
     let mut awaiting_receiver = BTreeMap::new();
+    let mut transplants = BTreeMap::new();
     for site in s.workflow.recipients.keys().copied() {
-        let version = s.catalog.issue_version(export, site, &key)?;
-        let outcome = if assessment.qualified(site) {
-            TrialOutcome::Verified
-        } else {
-            TrialOutcome::Failed
-        };
-        let record = s.ledger.record_trial(
-            export,
-            site,
-            &TrialRecord {
-                version,
-                context_digest: s.workflow.digest().into(),
-                evidence_digest: key.clone(),
-                outcome,
-            },
-        );
-        if let Err(error) = record {
-            // The captured file stays available to healthy receivers. Retrying the run
-            // registers the same evidence at any receiver that has since recovered.
-            awaiting_receiver.insert(site, format!("{error:#}"));
+        match selection::register(s, export, site, &evidence, &key, &assessment, &content) {
+            Ok(Some(record)) => {
+                transplants.insert(site, record.trial.verdict());
+            }
+            Ok(None) => {}
+            Err(error) => {
+                // A missing receiver must not undo the other habitats' observations.
+                awaiting_receiver.insert(site, format!("{error:#}"));
+            }
         }
     }
     s.catalog.ready_job(id, export)?;
     Ok(
         json!({"run":id,"export":export,"content":evidence.content,"size":evidence.size,"sandbox":evidence.sandbox,"runtime":evidence.runtime,"contract":evidence.contract,
-        "input_sources":evidence.inputs,"evidence":key,"assessment":assessment,"awaiting_receivers":awaiting_receiver}),
+        "input_sources":evidence.inputs,"evidence":key,"assessment":assessment,"transplants":transplants,
+        "awaiting_receivers":awaiting_receiver}),
     )
 }

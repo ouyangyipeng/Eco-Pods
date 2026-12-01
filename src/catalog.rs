@@ -54,6 +54,14 @@ pub struct Catalog {
     pub state: PathBuf,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RememberedCase {
+    pub case_id: String,
+    pub source_export: String,
+    pub evidence: String,
+}
+
 impl Catalog {
     pub fn open(state: &Path, write: bool) -> Result<Self> {
         if write {
@@ -89,6 +97,13 @@ impl Catalog {
                    seq INTEGER PRIMARY KEY, checkpoint TEXT NOT NULL, completed TEXT);
                 CREATE TABLE IF NOT EXISTS sandbox_jobs (
                    id TEXT PRIMARY KEY, request TEXT NOT NULL, export TEXT UNIQUE, ready INTEGER NOT NULL DEFAULT 0);
+                CREATE TABLE IF NOT EXISTS habitat_findings (
+                   seq INTEGER PRIMARY KEY, observed_at INTEGER NOT NULL DEFAULT (unixepoch()),
+                   workflow TEXT NOT NULL, runtime TEXT NOT NULL, habitat TEXT NOT NULL,
+                   export TEXT NOT NULL, case_id TEXT NOT NULL, evidence TEXT NOT NULL,
+                   UNIQUE(export,habitat));
+                CREATE INDEX IF NOT EXISTS habitat_findings_scope
+                   ON habitat_findings(workflow,runtime,habitat,observed_at);
                 CREATE TABLE IF NOT EXISTS events (
                    seq INTEGER PRIMARY KEY, key TEXT UNIQUE NOT NULL, at INTEGER NOT NULL DEFAULT (unixepoch()),
                    artifact TEXT NOT NULL, habitat TEXT, op TEXT, kind TEXT NOT NULL, detail TEXT NOT NULL);")?;
@@ -141,6 +156,51 @@ impl Catalog {
             params![artifact, habitat.as_str()],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?)
+    }
+
+    pub(crate) fn remember(
+        &self,
+        workflow: &str,
+        runtime: &str,
+        site: Habitat,
+        finding: &RememberedCase,
+    ) -> Result<()> {
+        self.db.execute(
+            "INSERT INTO habitat_findings(workflow,runtime,habitat,export,case_id,evidence)
+            VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT(export,habitat) DO NOTHING",
+            params![
+                workflow,
+                runtime,
+                site.as_str(),
+                finding.source_export,
+                finding.case_id,
+                finding.evidence
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub(crate) fn remembered(
+        &self,
+        workflow: &str,
+        runtime: &str,
+        site: Habitat,
+        export: &str,
+    ) -> Result<Vec<RememberedCase>> {
+        // Only re-order already authorized cases. A retry of this same export is not a new generation.
+        let mut query = self.db.prepare("SELECT case_id, export, evidence FROM (
+            SELECT seq, case_id, export, evidence, row_number() OVER (PARTITION BY case_id ORDER BY seq DESC) AS latest
+            FROM habitat_findings WHERE workflow=?1 AND runtime=?2 AND habitat=?3 AND export<>?4
+            AND observed_at>=unixepoch()-30*86400) WHERE latest=1 ORDER BY seq DESC")?;
+        Ok(query
+            .query_map(params![workflow, runtime, site.as_str(), export], |r| {
+                Ok(RememberedCase {
+                    case_id: r.get(0)?,
+                    source_export: r.get(1)?,
+                    evidence: r.get(2)?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?)
     }
 
     pub fn get<T: DeserializeOwned>(&self, id: &str, kind: &str) -> Result<T> {
