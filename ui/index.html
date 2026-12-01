@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- Eco-Pods generated snapshot -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'nonce-ECO_NONCE'; style-src 'nonce-ECO_NONCE'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="color-scheme" content="light" />
+    <title>Eco-Pods · Habitat inspector</title>
+    <style nonce="ECO_NONCE">
+      /* ECO_CSS */
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="top">
+        <strong class="brand"><i aria-hidden="true"></i> Eco-Pods</strong
+        ><span class="header-label">Habitat inspector</span
+        ><span class="local">Read-only snapshot</span>
+      </div>
+    </header>
+    <main>
+      <div class="intro">
+        <div>
+          <h1>Habitat inspection</h1>
+          <p id="summary" class="subtitle"></p>
+        </div>
+        <div id="counters" class="counters"></div>
+      </div>
+      <div id="health" role="status"></div>
+      <div class="layout">
+        <section class="panel" aria-labelledby="route-title">
+          <div class="panel-head">
+            <h2 id="route-title">Artifact &amp; habitats</h2>
+          </div>
+          <div class="panel-body">
+            <label for="artifact">Candidate artifact</label
+            ><select id="artifact"></select>
+            <div id="binding" class="mono break"></div>
+            <h3>Receiving habitats</h3>
+            <div id="routes" class="routes"></div>
+            <h3>Cross-trial results</h3>
+            <div id="matrix"></div>
+            <div id="cell" aria-live="polite"></div>
+          </div>
+        </section>
+        <section class="panel" aria-labelledby="evidence-title">
+          <div class="panel-head">
+            <h2 id="evidence-title">Handoff evidence</h2>
+          </div>
+          <div class="panel-body">
+            <div class="tabs" id="tabs" aria-label="Evidence views">
+              <button data-view="timeline" aria-pressed="true">Timeline</button
+              ><button data-view="receipts" aria-pressed="false">
+                Receiver receipts</button
+              ><button data-view="replay" aria-pressed="false">Replay</button>
+            </div>
+            <div id="evidence" aria-live="polite"></div>
+          </div>
+        </section>
+      </div>
+      <details class="raw">
+        <summary>Snapshot data &amp; signed records</summary>
+        <pre id="raw"></pre>
+      </details>
+    </main>
+    <script type="application/json" nonce="ECO_NONCE" id="eco-data">
+      <!-- ECO_DATA -->
+    </script>
+    <script nonce="ECO_NONCE">
+      /* ECO_JS */
+    </script>
+  </body>
+</html>

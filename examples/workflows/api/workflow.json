@@ -1,0 +1,104 @@
+{
+  "format": "ecopods.workflow.v1",
+  "name": "Room reservations API",
+  "export": "api.json",
+  "inputs": ["reservation.fields"],
+  "budget": 2,
+  "entries": ["catalog", "clients"],
+  "reference": {
+    "openapi": "3.1.0",
+    "info": { "title": "Room reservations", "version": "1.0.0" },
+    "paths": {
+      "/reservations": {
+        "post": {
+          "operationId": "createReservation",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "room_id": { "type": "string" },
+                    "seats": { "type": "integer" },
+                    "cost_center": { "type": "string" }
+                  },
+                  "required": ["room_id", "seats"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "responses": { "201": { "description": "Reservation created" } }
+        }
+      }
+    }
+  },
+  "recipients": {
+    "catalog": {
+      "to": ["mirror"],
+      "checks": [
+        {
+          "id": "catalog-entry",
+          "kind": "schema",
+          "path": "",
+          "schema": {
+            "type": "object",
+            "required": ["openapi", "info", "paths"],
+            "properties": {
+              "openapi": { "const": "3.1.0" },
+              "info": {
+                "type": "object", "required": ["title", "version"],
+                "properties": {
+                  "title": { "type": "string", "minLength": 1 },
+                  "version": { "type": "string", "minLength": 1 }
+                }
+              },
+              "paths": { "type": "object", "required": ["/reservations"] }
+            }
+          }
+        },
+        {
+          "id": "request-documentation",
+          "kind": "schema",
+          "path": "/paths/~1reservations/post/requestBody/content/application~1json/schema",
+          "schema": {
+            "type": "object",
+            "required": ["type", "properties", "required"],
+            "properties": {
+              "type": { "const": "object" },
+              "properties": { "type": "object", "required": ["room_id", "seats"] },
+              "required": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        }
+      ]
+    },
+    "clients": {
+      "checks": [
+        {
+          "id": "mobile-reservation-v1",
+          "kind": "accepts",
+          "path": "/paths/~1reservations/post/requestBody/content/application~1json/schema",
+          "instance": { "room_id": "aurora-214", "seats": 4 }
+        }
+      ]
+    },
+    "mirror": {
+      "checks": [
+        {
+          "id": "partner-operation",
+          "kind": "schema",
+          "path": "/paths/~1reservations/post/operationId",
+          "schema": { "const": "createReservation" }
+        },
+        {
+          "id": "partner-response",
+          "kind": "schema",
+          "path": "/paths/~1reservations/post/responses/201/description",
+          "schema": { "type": "string", "minLength": 1 }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,4 @@
+# The billing service now requires a cost center for every booking.
+room_id       string       required
+seats         integer      required
+cost_center   string       required

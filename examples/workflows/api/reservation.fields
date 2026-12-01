@@ -1,0 +1,4 @@
+# Name        JSON type    Presence
+room_id       string       required
+seats         integer      required
+cost_center   string       optional

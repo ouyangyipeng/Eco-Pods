@@ -1,0 +1,6 @@
+{
+  "format": "ecopods.manifest.v1",
+  "name": "latest-by-arrival",
+  "review": "archive_each",
+  "preview": "last_arrival"
+}

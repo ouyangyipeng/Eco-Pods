@@ -1,0 +1,6 @@
+{
+  "format": "ecopods.manifest.v1",
+  "name": "trusted-build-index",
+  "review": "archive_each",
+  "preview": "highest_build"
+}

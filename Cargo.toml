@@ -1,0 +1,28 @@
+[package]
+name = "ecopods"
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.89"
+description = "Run sandbox jobs in Linux microVMs and verify where their output can go"
+license = "Apache-2.0"
+repository = "https://github.com/ouyangyipeng/Eco-Pods"
+include = [
+    "/src/**/*.rs", "/ui/index.html", "/ui/style.css", "/ui/viewer.js", "/ui/workflow.js",
+    "/runtime/job.sh", "/runtime/step.sh", "/runtime/producer.py", "/runtime/openshell-policy.json",
+    "/runtime/start-microvm.sh", "/runtime/README.md",
+    "/examples/reference.json", "/examples/healthy.json", "/examples/stale.json",
+    "/examples/stale.patch", "/examples/workflows/api/README.md", "/examples/workflows/api/workflow.json",
+    "/examples/workflows/api/producer.sh", "/examples/workflows/api/reservation.fields",
+    "/examples/workflows/api/reservation-v2.fields", "/docs/protocol.md", "/README.md", "/LICENSE", "/Cargo.lock",
+]
+
+[dependencies]
+anyhow = "1.0"
+hex = "0.4"
+libc = "0.2"
+ring = "0.17"
+rusqlite = { version = "0.39", features = ["bundled", "fallible_uint"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+tempfile = "3"
