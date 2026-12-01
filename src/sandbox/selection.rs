@@ -272,10 +272,16 @@ pub(super) fn register(
         None
     };
     let key = experiment.as_ref().map_or(precheck, |x| x.key.as_str());
-    let result = outcome(
-        checks.qualified(site),
-        experiment.as_ref().map(|x| x.record.trial.verdict()),
-    );
+    let verdict = experiment.as_ref().map(|x| x.record.trial.verdict());
+    if verdict == Some(transplant::Verdict::HabitatUnready) {
+        // A failed trusted control implicates this habitat, including previously
+        // qualified exports waiting to enter it. Only recovery may reopen it.
+        s.ledger.pause(
+            site,
+            &format!("trusted reference failed in experiment {key}"),
+        )?;
+    }
+    let result = outcome(checks.qualified(site), verdict);
     let version = s.catalog.issue_version(id, site, key)?;
     s.ledger.record_trial(
         id,

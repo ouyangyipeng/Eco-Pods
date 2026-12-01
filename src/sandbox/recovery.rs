@@ -1,5 +1,10 @@
-use super::{load_workflow, object, transplant};
-use crate::{catalog::hash, contract::Workflow, domain::Habitat, ledger::Ledger};
+use super::{MAX_CONTENT, load_workflow, object, transplant};
+use crate::{
+    catalog::hash,
+    contract::{Workflow, parse_json},
+    domain::Habitat,
+    ledger::Ledger,
+};
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -61,8 +66,8 @@ impl RecoverySample {
     pub(crate) fn verify(&self, state: &Path, digest: &str) -> Result<()> {
         let trial = if self.workflow.has_transplants() {
             let bytes = object(state, digest)?;
-            let envelope: Envelope =
-                serde_json::from_slice(&bytes).context("read readiness envelope")?;
+            let envelope: Envelope = serde_json::from_value(parse_json(&bytes, MAX_CONTENT)?)
+                .context("read readiness envelope")?;
             envelope.trial
         } else {
             None
