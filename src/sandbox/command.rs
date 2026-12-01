@@ -49,6 +49,14 @@ pub(crate) fn handle(command: &str, args: &mut Args, state: &Path) -> Result<()>
                         );
                     }
                 }
+                if let Some(results) = r["transplants"].as_object() {
+                    for (site, verdict) in results {
+                        println!(
+                            "{site}: {}",
+                            verdict.as_str().context("invalid transplant verdict")?
+                        );
+                    }
+                }
                 Ok(())
             }
         }
@@ -107,22 +115,31 @@ fn gate(args: &mut Args, state: &Path) -> Result<()> {
         .cells
         .get(&site)
         .context("unregistered receiver")?;
-    let att = s
-        .ledger
-        .trial(&id, site)?
-        .context("receiver has no signed assessment")?;
-    ensure!(
-        att.trial.evidence_digest == evidence && att.trial.context_digest == s.workflow.digest(),
-        "receiver and host evidence disagree"
-    );
-    let passed =
-        assessment.qualified(site) && att.trial.outcome == crate::ledger::TrialOutcome::Verified;
+    let checked = selection::decision(&s, &id, site, &export, &assessment, &evidence)?;
+    let passed = checked.outcome == crate::ledger::TrialOutcome::Verified;
+    let verdict = checked.experiment.as_ref().map(|r| r.trial.verdict());
     if json {
         print_json(
-            &json!({"export":id,"receiver":site,"passed":passed,"checks":cell,"evidence":evidence}),
+            &json!({"export":id,"receiver":site,"passed":passed,"checks":cell,"evidence":checked.key,
+                "ecological_status":verdict,"experiment":checked.experiment}),
         )?;
     } else {
         println!("{site}: {}", if passed { "passed" } else { "held" });
+        if let Some(verdict) = verdict {
+            println!(
+                "Transplant: {}",
+                serde_json::to_value(verdict)?
+                    .as_str()
+                    .context("invalid verdict")?
+            );
+        }
+        if let Some(case_id) = checked
+            .experiment
+            .as_ref()
+            .and_then(|r| r.trial.failed_case())
+        {
+            println!("Failed case: {case_id}");
+        }
         for check in &cell.candidate.checks {
             if !check.passed {
                 println!("{}  {}", check.path, check.message);

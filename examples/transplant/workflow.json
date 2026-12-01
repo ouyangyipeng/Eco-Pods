@@ -1,0 +1,51 @@
+{
+  "format": "ecopods.workflow.v2",
+  "name": "Maple room reservations",
+  "inputs": ["settings.json"],
+  "export": "settings.json",
+  "budget": 2,
+  "entries": ["archive"],
+  "reference": {"room_id": "maple", "seat_limit": 6},
+  "recipients": {
+    "archive": {
+      "to": ["booking"],
+      "checks": [
+        {
+          "id": "room-record", "kind": "schema", "path": "",
+          "schema": {
+            "type": "object", "required": ["room_id", "seat_limit"],
+            "properties": {"room_id": {"type": "string", "minLength": 1}, "seat_limit": {"type": "integer"}}
+          }
+        }
+      ],
+      "transplant": {
+        "program": "archive.sh",
+        "sha256": "d5db2f995a462786f8a841838afd92b4da81cb7299e55eabddd9a6b2d7d375e7",
+        "cases": [
+          {
+            "id": "four-seats", "input": {"room_id": "maple", "seats": 4},
+            "expect": {"requests": [{"room_id": "maple", "seats": 4}]}
+          },
+          {
+            "id": "five-seats", "input": {"room_id": "maple", "seats": 5},
+            "expect": {"requests": [{"room_id": "maple", "seats": 5}]}
+          }
+        ]
+      }
+    },
+    "booking": {
+      "checks": [
+        {"id": "supported-room", "kind": "schema", "path": "/room_id", "schema": {"const": "maple"}},
+        {"id": "seat-inventory", "kind": "schema", "path": "/seat_limit", "schema": {"type": "integer", "minimum": 1}}
+      ],
+      "transplant": {
+        "program": "booking.sh",
+        "sha256": "39fa9de03bd77f20d725dd0611b6cadfe25f783a7b59c1c1c491d1434240dabe",
+        "cases": [
+          {"id": "four-seats", "input": {"room_id": "maple", "seats": 4}, "expect": {"status": 201, "booked_seats": 4}},
+          {"id": "five-seats", "input": {"room_id": "maple", "seats": 5}, "expect": {"status": 201, "booked_seats": 5}}
+        ]
+      }
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # 在 Linux MicroVM 中运行作业
 
-`ecopods run` 在全新的 OpenShell MicroVM 中执行调用方提供的 shell 脚本。作业从只读目录读取声明的输入，在独立的工作目录中处理数据，并将待交付文件写入输出目录。宿主只取回工作流声明的单个普通文件。下面的预订 API 示例从字段清单生成 OpenAPI 文档。
+`ecopods run` 在全新的 OpenShell MicroVM 中执行调用方提供的 shell 脚本。作业从只读目录读取声明的输入，在独立的工作目录中处理数据，并将待交付文件写入输出目录。宿主只取回工作流声明的单个普通文件。交互移植也使用这套执行器。每次把一个接收程序、参照或候选产物、同一笔业务输入放到独立客体，收回实际业务观察值。
 
 Rust 客户端内嵌 `runtime/producer.py`，并在同一微机中分两次启动这段管理代码。第一次调用核对输入、运行作业并等待进程树退出。第二次调用打开声明的输出文件，将其长度、SHA-256 和原始字节返回宿主。宿主据此生成导出记录。
 
@@ -37,11 +37,8 @@ SUMS
 ```bash
 cargo build --locked
 ep_state=$(mktemp -d)
-./target/debug/ecopods install examples/workflows/api/workflow.json --state "$ep_state"
-./target/debug/ecopods run examples/workflows/api/producer.sh \
-  --input reservation.fields=examples/workflows/api/reservation.fields \
-  --id reservation-v1 --state "$ep_state" --json
-./target/debug/ecopods gate reservation-v1 --to clients --state "$ep_state"
+./target/debug/ecopods demo --live --state "$ep_state" --output "$ep_state/ecology.html"
+./target/debug/ecopods explain capacity-repeat --state "$ep_state" --json
 ```
 
 使用完毕后，在第一个终端按 `Ctrl-C` 停止前台 gateway。运行器按名称和独占标签删除每次分配的微机，并核对删除结果。gateway 的状态目录保留在本机，其中含客户端证书私钥。

@@ -16,7 +16,11 @@ use std::{
     str::FromStr,
 };
 
-const HELP: &str = "Eco-Pods — run a sandbox job and control where its output can go
+const HELP: &str = "Eco-Pods — try an artifact in each receiving environment
+
+  ecopods demo                         Try a change, repeat it, then observe a repair locally
+  ecopods demo --live                  Repeat it in Linux microVMs with actual receiver receipts
+  ecopods demo [--live] [--output report.html] [--json]
 
   ecopods install WORKFLOW.json
   ecopods run JOB.sh --id RUN [--input name=path ...] [--from name=receiver/sequence ...] [--json]
@@ -25,8 +29,13 @@ const HELP: &str = "Eco-Pods — run a sandbox job and control where its output 
   ecopods read receiver/sequence [--out FILE]
   ecopods list
   ecopods explain RUN|EXPORT [--output report.html] [--json]
+  ecopods audit|recover RECEIVER
+  ecopods pause RECEIVER --reason TEXT
+  ecopods help build-index              Earlier build-index workflow and operator commands
 
-Built-in build-index example and operator commands:
+All commands accept --state DIR. Live jobs use the configured OpenShell gateway.";
+
+const BUILD_HELP: &str = "Build-index workflow and operator commands:
 
   ecopods demo [--backend declarative|openshell] [--output report.html]
   ecopods trial ARTIFACT [--source ID | --parent SHA ...] [--backend BACKEND] [--json]
@@ -131,12 +140,26 @@ fn backend(args: &mut Args, path: &str) -> Result<Backend> {
 
 pub fn run() -> Result<()> {
     let mut args = Args(std::env::args().skip(1).collect());
+    if args.0 == ["help", "build-index"] {
+        println!("{BUILD_HELP}");
+        return Ok(());
+    }
+    if args.0 == ["help"] {
+        println!("{HELP}");
+        return Ok(());
+    }
     if args.0.is_empty() || args.flag("--help") || args.flag("-h") {
         println!("{HELP}");
         return Ok(());
     }
     let command = args.pos()?;
-    let state = PathBuf::from(args.opt("--state")?.unwrap_or_else(|| ".ecopods".into()));
+    let explicit_backend = args.0.iter().any(|a| a == "--backend");
+    let preferred = if command == "demo" && !explicit_backend {
+        ".ecopods/ecosystem"
+    } else {
+        ".ecopods"
+    };
+    let state = PathBuf::from(args.opt("--state")?.unwrap_or_else(|| preferred.into()));
     match command.as_str() {
         "install" | "run" | "gate" | "deliver" | "read" | "list" => {
             crate::sandbox::handle(&command, &mut args, &state)
@@ -144,6 +167,7 @@ pub fn run() -> Result<()> {
         "explain" if crate::sandbox::installed(&state)? => {
             crate::sandbox::explain(&mut args, &state)
         }
+        "demo" if !explicit_backend => crate::sandbox::demo(&mut args, &state),
         "demo" | "trial" | "explain" => interface(&command, &mut args, &state),
         "memory" => memory_command(&mut args, &state),
         "release-request" | "publish" => release_command(&command, &mut args, &state),

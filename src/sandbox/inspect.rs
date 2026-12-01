@@ -48,7 +48,7 @@ pub(crate) fn explain(args: &mut Args, state: &Path) -> Result<()> {
     Ok(())
 }
 
-fn snapshot(s: &Sandbox, id: &str) -> Result<Value> {
+pub(super) fn snapshot(s: &Sandbox, id: &str) -> Result<Value> {
     let (export, assessment, key) = s.evidence(id)?;
     let state = s.ledger.snapshot()?;
     let policy = s.workflow.policy();
@@ -56,21 +56,21 @@ fn snapshot(s: &Sandbox, id: &str) -> Result<Value> {
     let mut receivers = BTreeMap::new();
     for (site, cell) in &assessment.cells {
         let health = state.domains.iter().find(|h| h.habitat == *site);
-        let att = s.ledger.trial(id, *site);
-        let is_current = matches!(&att,Ok(Some(a)) if a.trial.evidence_digest==key && a.trial.context_digest==s.workflow.digest());
-        let status = if !is_current || !health.is_some_and(|h| h.healthy) {
+        let checked = selection::decision(s, id, *site, &export, &assessment, &key);
+        let decision = checked.as_ref().ok();
+        let experiment = decision.and_then(|d| d.experiment.as_ref());
+        let verdict = experiment.map(|r| r.trial.verdict());
+        let inputs = s.workflow.recipients[site]
+            .transplant
+            .as_ref()
+            .map(|spec| spec.case_inputs());
+        let status = if decision.is_none() || !health.is_some_and(|h| h.healthy) {
             "unavailable"
         } else if export.runtime != current_runtime {
             "needs rerun"
         } else if health.is_some_and(|h| h.paused) {
             "paused"
-        } else if assessment.qualified(*site)
-            && att
-                .as_ref()
-                .ok()
-                .and_then(|s| s.as_ref())
-                .is_some_and(|a| a.trial.outcome == crate::ledger::TrialOutcome::Verified)
-        {
+        } else if decision.is_some_and(|d| d.outcome == crate::ledger::TrialOutcome::Verified) {
             "qualified"
         } else {
             "held"
@@ -85,7 +85,13 @@ fn snapshot(s: &Sandbox, id: &str) -> Result<Value> {
             .filter(|r| r.disposition == Disposition::Applied)
             .count();
         receivers.insert(*site,json!({"status":status,"checks":cell,"entry":policy.entries.contains(site),
-            "routes":policy.routes[site],"receipts":receipts,"applied":applied,"health":health,"attestation":att.ok().flatten()}));
+            "routes":policy.routes[site],"receipts":receipts,"applied":applied,"health":health,
+            "attestation":decision.map(|d|&d.attestation),"transplant":experiment.map(|r|&r.trial),
+            "ecological_status":verdict.or_else(||s.workflow.has_transplants().then_some(transplant::Verdict::Unavailable)),
+            "memory":experiment.map(|r|r.memory.as_slice()).unwrap_or_default(),
+            "memory_warning":experiment.and_then(|r|r.memory_warning.as_ref()),
+            "case_matches":experiment.map(|r|r.trial.case_matches()),"case_inputs":inputs,
+            "evidence_error":checked.as_ref().err().map(|e|format!("{e:#}"))}));
     }
     let history: Vec<_> = state
         .operations
@@ -103,7 +109,7 @@ fn snapshot(s: &Sandbox, id: &str) -> Result<Value> {
         .filter(|root| lineage.roots.contains(&root.id))
         .collect();
     Ok(
-        json!({"schema":"ecopods.workflow.inspection.v1","workflow":s.workflow.name,"contract":s.workflow.digest(),
+        json!({"schema":if s.workflow.has_transplants() {"ecopods.workflow.inspection.v2"} else {"ecopods.workflow.inspection.v1"},"workflow":s.workflow.name,"contract":s.workflow.digest(),
         "export_id":id,"export":export,"reference":assessment.reference_digest,"evidence":key,"receivers":receivers,
         "operations":history,"lineage":lineage,"roots":roots}),
     )
